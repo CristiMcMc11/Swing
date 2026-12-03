@@ -17272,6 +17272,7 @@ MonoBehaviour:
   tautStoredEnergy: 0
   swingSpeedRetentionFactor: 1
   tautDistanceLeniency: 0.1
+  maxDistance: 15
   tautDistance: 0
   overTautDistance: 0
   isTaut: 0
@@ -17294,13 +17295,14 @@ MonoBehaviour:
   mouseMode: 0
   maxGrapples: 1
   currGrapples: 0
-  maxDistance: 15
   leniency: 1
   maxThrowTime: 0.25
-  pullSpeed: 20
+  grapplePullSpeed: 5
+  wallHoldMinDistance: 0.5
   grappleEntrySpeedThreshold: 0.05
   grappleVelocityMultiplier: 1.1
   allowDirInputOnGrappleSwing: 1
+  wallCancelBoost: 5
 --- !u!114 &1101314326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17323,6 +17325,7 @@ MonoBehaviour:
   tautStoredEnergy: -1
   swingSpeedRetentionFactor: 1
   tautDistanceLeniency: 0.1
+  maxDistance: 20
   tautDistance: 0
   overTautDistance: 0
   isTaut: 0
@@ -17345,13 +17348,14 @@ MonoBehaviour:
   mouseMode: 0
   maxGrapples: 1
   currGrapples: 0
-  maxDistance: 20
   leniency: 5
   maxThrowTime: 0.5
-  pullSpeed: 5
+  grapplePullSpeed: 5
+  wallHoldMinDistance: 0.5
   grappleEntrySpeedThreshold: 0.05
   grappleVelocityMultiplier: 1.1
   allowDirInputOnGrappleSwing: 1
+  wallCancelBoost: 5
 --- !u!114 &1101314327
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18605,6 +18609,7 @@ MonoBehaviour:
   tautStoredEnergy: -1
   swingSpeedRetentionFactor: 0.5
   tautDistanceLeniency: 0.1
+  maxDistance: 15
   tautDistance: 0
   overTautDistance: 0
   isTaut: 0
@@ -18627,13 +18632,14 @@ MonoBehaviour:
   mouseMode: 1
   maxGrapples: 1
   currGrapples: 0
-  maxDistance: 15
   leniency: 1
   maxThrowTime: 0.25
-  pullSpeed: 20
+  grapplePullSpeed: 20
+  wallHoldMinDistance: 0.5
   grappleEntrySpeedThreshold: 0.05
   grappleVelocityMultiplier: 1.1
   allowDirInputOnGrappleSwing: 1
+  wallCancelBoost: 8
 --- !u!114 &1152884651
 MonoBehaviour:
   m_ObjectHideFlags: 0
