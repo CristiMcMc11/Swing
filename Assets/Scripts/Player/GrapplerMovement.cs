@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using NUnit.Framework.Constraints;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Playables;
@@ -29,11 +30,27 @@ public class GrapplerMovement : MonoBehaviour
     [Header("Grappler Runtime")]
     [SerializeField] private Vector2 grapplerDirectionalInput;
     [SerializeField] private Vector3 mousePos;
-    [SerializeField] private float grapplePointDistance;
-    [SerializeField] private Vector2 grapplePoint;
+    [SerializeField] private Vector2 anchorPoint;
     [SerializeField] private Vector2 grapplePullPosition = Vector2.zero;
-    [SerializeField] private Vector2 wallHoldPos = Vector2.zero;
+    [SerializeField] private float tautStoredEnergy = -1;
+    [SerializeField] private float swingSpeedRetentionFactor = 1f;
+    [SerializeField] private float tautDistanceLeniency = 0.1f;
 
+    [Header("Rope Variables")]
+    [SerializeField] private float maxDistance = 20;
+    [SerializeField] private float tautDistance;
+    [SerializeField] private float overTautDistance;
+    [SerializeField] bool isTaut = false;
+    [SerializeField] float currentRopeLength = 0;
+    [SerializeField] float nonTautAccelerationRate = 0.2f;
+    public float heightToAnchor => rb.position.y - anchorPoint.y;
+
+    [Header("Visuals")]
+    public GameObject ropeObject;
+    [SerializeField] private int ropeSegments;
+
+    [Header("Other grappler stuff? idk")]
+    [SerializeField] private Vector2 wallHoldPos = Vector2.zero;
     [SerializeField] private Vector2 directionFromPrevPoint;
     [SerializeField] public float grappleSpeed; //MAKE GET; PRIVATE SET
     [SerializeField] private float originalAngleSpeed;
@@ -55,14 +72,14 @@ public class GrapplerMovement : MonoBehaviour
     [SerializeField] private float currGrapples = 0;
     public bool canGrapple => currGrapples < maxGrapples;
 
-    [SerializeField] private float maxDistance = 20;
-
     [SerializeField] private float leniency = 5f;
     [SerializeField] private float maxThrowTime = 0.5f;
-    public float pullSpeed = 5f;
+    public float grapplePullSpeed = 5f;
+    [SerializeField] private float wallHoldMinDistance = 0.5f;
     [SerializeField] private float grappleEntrySpeedThreshold = 0.05f;
     public float grappleVelocityMultiplier = 1.1f;
     [SerializeField] private bool allowDirInputOnGrappleSwing = true;
+    [SerializeField] private float wallCancelBoost = 5;
 
 
     private void OnDrawGizmos()
@@ -100,7 +117,7 @@ public class GrapplerMovement : MonoBehaviour
         }
         else if (grappleState == GrappleStates.GrappleThrow || grappleState == GrappleStates.GrappleSwing)
         {
-            grappleHead.transform.position = grapplePoint;
+            grappleHead.transform.position = anchorPoint;
         }
         else if (grappleState == GrappleStates.None)
         {
@@ -110,7 +127,6 @@ public class GrapplerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-
         if (grappleState == GrappleStates.GrappleSwing) GrappleSwingMovement();
         FindGrapplerRotation();
     }
@@ -122,7 +138,7 @@ public class GrapplerMovement : MonoBehaviour
         {
             lineRenderer.enabled = true;
             lineRenderer.SetPosition(0, transform.position);
-            lineRenderer.SetPosition(1, grapplePoint);
+            lineRenderer.SetPosition(1, anchorPoint);
         }
         else
         {
@@ -192,22 +208,18 @@ public class GrapplerMovement : MonoBehaviour
         RaycastHit2D leftWallHit = pmScript.CheckForWallTouch(true);
         RaycastHit2D rightWallHit = pmScript.CheckForWallTouch(false);
 
-        bool canGround = groundedHit && !groundedGrapple;
         bool wallHit = leftWallHit || rightWallHit;
+        bool canGround = groundedHit && !groundedGrapple && !wallHit;
 
         bool playerHasCorrectDirectionalInput = (leftWallHit && grapplerDirectionalInput.x < 0) || (rightWallHit && grapplerDirectionalInput.x > 0);
         bool playerHasCorrectVelocity = (Mathf.Sign(pmScript.velocity.x) == 1 && rightWallHit) || (Mathf.Sign(pmScript.velocity.x) == -1 && leftWallHit);
 
         if (wallHit && grappleState == GrappleStates.GrapplePull)
         {
-            //if (CheckForValidWallHold(leftWallHit ? leftWallHit : rightWallHit) && grapplePullKeyDown)
-            //{
-            //    EnterWallHold(leftWallHit);
-            //}
-            //else
-            //{
-            //    CancelGrapplePull();
-            //}
+            if (CheckForValidWallHold(leftWallHit ? leftWallHit : rightWallHit) && grapplePullKeyDown)
+            {
+                EnterWallHold(leftWallHit);
+            }
         }
         else if (canGround && grappleState == GrappleStates.GrapplePull)
         {
@@ -217,6 +229,10 @@ public class GrapplerMovement : MonoBehaviour
         {
             //pmScript.OnWallHit(leftWallHit, rightWallHit);
             //CancelGrappleSwing();
+        }
+        else if (!wallHit && grappleState == GrappleStates.WallHold)
+        {
+            print("hold failure");
         }
     }
 
@@ -262,21 +278,21 @@ public class GrapplerMovement : MonoBehaviour
 
         if (mouseMode)
         {
-            grapplePoint = FindMouseGrapplePoint(ref grappleHit);
+            anchorPoint = FindMouseGrapplePoint(ref grappleHit);
         }
         else
         {
-            grapplePoint = FindGrapplePoint(ref grappleHit, grapplerDirectionalInput);
+            anchorPoint = FindGrapplePoint(ref grappleHit, grapplerDirectionalInput);
         }
             
-        float tempDistance = Vector2.Distance(rb.position, grapplePoint);
+        float tempDistance = Vector2.Distance(rb.position, anchorPoint);
         float time = CalculateGrappleThrowTime(tempDistance, grappleHit);
 
-        //animation for throwing grapple
+        //animation for throwing grapple tbd
 
         grappleHead.SetActive(true);
         grappleHead.transform.position = transform.position;
-        grappleHead.LeanMove(grapplePoint, time)
+        grappleHead.LeanMove(anchorPoint, time)
             .setOnComplete(() =>
             {
                 if (!grappleHit)
@@ -291,7 +307,7 @@ public class GrapplerMovement : MonoBehaviour
 
         yield return new WaitForSeconds(grappleHit ? time : time*2);
 
-        grapplePointDistance = Vector2.Distance(rb.position, grapplePoint);
+        tautDistance = Vector2.Distance(rb.position, anchorPoint);
 
         if (grappleHit)
         {
@@ -370,37 +386,92 @@ public class GrapplerMovement : MonoBehaviour
 
     private void StartGrappleSwinging()
     {
-        rb.gravityScale = pmScript.GetGravity() / Physics2D.gravity.y;
+        Vector2 projectedPosition = rb.position + pmScript.velocity * Time.fixedDeltaTime;
+        if (Vector2.Distance(projectedPosition, anchorPoint) >= tautDistance)
+        {
+            isTaut = true;
+            OnTaut();
+        }
+        else
+            isTaut = false;
 
-        djoint.connectedAnchor = grapplePoint;
-        djoint.enabled = true;
-        djoint.distance = grapplePointDistance;
-
-        rb.AddForce(pmScript.GetVelocity(), ForceMode2D.Impulse);
         grappleState = GrappleStates.GrappleSwing;
     }
 
     private void GrappleSwingMovement()
     {
-        if (Vector2.Distance(rb.position + rb.linearVelocity * Time.fixedDeltaTime, grapplePoint) < grapplePointDistance)
-        {
-            djoint.enabled = false;
-            pmScript.AirMovement();
-            if (!allowDirInputOnGrappleSwing) pmScript.SetInputBan(InputBan.All);
-            rb.MovePosition(rb.position + pmScript.velocity * Time.fixedDeltaTime);
-            //rb.AddForce(pmScript.velocity);
-        }
+        pmScript.AirMovement(false, nonTautAccelerationRate);
+        Vector2 projectedPosition = rb.position + pmScript.velocity * Time.fixedDeltaTime;
+
+        if (Vector2.Distance(projectedPosition, anchorPoint) >= tautDistance)
+            isTaut = true;
         else
+            isTaut = false;
+
+
+        if (isTaut && tautStoredEnergy == -1)
         {
-            djoint.enabled = true;
+            OnTaut();
         }
+        else if (!isTaut)
+        {
+            tautStoredEnergy = -1;
+        }
+
+        if (isTaut) TautRopeMovement();
+        rb.MovePosition(rb.position + pmScript.velocity * Time.fixedDeltaTime);
+        currentRopeLength = Vector2.Distance(rb.position, anchorPoint);
     }
 
-    public Vector2 JumpOutOfGrapple()
+    private void OnTaut()
+    {
+        print("taut frame");
+
+        Vector2 ropeDirection = (anchorPoint - rb.position).normalized;
+        float radialSpeed = Vector2.Dot(pmScript.velocity, ropeDirection);
+        Vector2 radialVelocity = radialSpeed * ropeDirection;
+        Vector2 tangentVelocity = pmScript.velocity - radialVelocity;
+
+        tautStoredEnergy = 0.5f * Mathf.Pow(tangentVelocity.magnitude, 2) + -pmScript.gravity * heightToAnchor;
+
+        //float dot = Vector2.Dot(pmScript.velocity.normalized, ropeDirection);
+        //tautStoredEnergy *= dot;
+        //print(tautStoredEnergy);
+    }
+
+    private void TautRopeMovement()
+    {
+        Vector2 ropeDirection = (anchorPoint - rb.position).normalized;
+        rb.position = anchorPoint + -ropeDirection * tautDistance;
+
+        //1. Getting only tangent velocity
+        float radialSpeed = Vector2.Dot(pmScript.velocity, ropeDirection);
+        Vector2 radialVelocity = radialSpeed * ropeDirection;
+        pmScript.velocity -= radialVelocity;
+
+        //2 speed retention
+        float heightToAnchor = anchorPoint.y - rb.position.y;
+        float speed = Mathf.Sqrt(2 * (tautStoredEnergy - pmScript.gravity * heightToAnchor));
+        speed = float.IsNaN(speed) ? 0 : speed; //don't return NaN that would be bad
+        Vector2 tangentDirection = Vector2.Perpendicular(ropeDirection);
+        float tangentDot = Vector2.Dot(pmScript.velocity, tangentDirection);
+
+        if (tangentDot < 0)
+        {
+            tangentDirection = -tangentDirection;
+        }
+        else if (tangentDot < 0.0005f && tangentDot > -0.0005f) //if close to zero or smth???
+        {
+            if (tangentDirection.y > 0) tangentDirection = -tangentDirection;
+        }
+
+        pmScript.velocity = tangentDirection * speed;
+    }
+
+    public void JumpOutOfGrapple()
     {
         pmScript.PlayerState = PlayerStates.InAir;
         CancelGrappleSwing();
-        return rb.linearVelocity * grappleVelocityMultiplier;
     }
 
     public void CancelGrappleSwing()
@@ -412,7 +483,7 @@ public class GrapplerMovement : MonoBehaviour
 
     public Vector2 SetPostGrappleVelocity()
     {
-        return AngleSpeedToVelocity(grappleSpeed, grapplePointDistance, pmScript.grapplerDirectionFromPrevPoint);
+        return AngleSpeedToVelocity(grappleSpeed, tautDistance, pmScript.grapplerDirectionFromPrevPoint);
     }
 
     #endregion
@@ -420,35 +491,8 @@ public class GrapplerMovement : MonoBehaviour
     #region Grappler Swing Calculations
     public float GrappleRotationDeg()
     {
-        float rotation = FindCurrentPlayerAngleRad(grapplePoint, grapplePointDistance) * Mathf.Rad2Deg + 90;
+        float rotation = FindCurrentPlayerAngleRad(anchorPoint, tautDistance) * Mathf.Rad2Deg + 90;
         return rotation;
-    }
-
-    private float InitialVelocityToAngleSpeed(Vector2 playerVelocity, float radius, float playerAngleRad)
-    {
-        playerAngleRad = playerAngleRad % Mathf.PI; //Angle must be between 0 and pi for equations to work
-
-        float speed = 0;
-
-        speed += Mathf.Abs(playerVelocity.x * (-(2 / Mathf.PI) * Mathf.Abs(playerAngleRad - Mathf.PI / 2) + 1));
-        speed += Mathf.Abs(playerVelocity.y * (2 / Mathf.PI * Mathf.Abs(playerAngleRad - Mathf.PI / 2)));
-
-        //print((FindCurrentPlayerAngleRad(grapplePoint, radius) * Mathf.Rad2Deg, (-(2 / Mathf.PI) * Mathf.Abs(playerAngleRad - Mathf.PI / 2) + 1), (2 / Mathf.PI * Mathf.Abs(playerAngleRad - Mathf.PI / 2)), speed / (1 + radius), radius, playerMovementScript.GetVelocity()));
-
-        float angleSpeedRad = speed / (1+radius);
-        angleSpeedRad = playerVelocity.x >= 0 ? angleSpeedRad : -angleSpeedRad;
-
-        if (Mathf.Abs(angleSpeedRad) < grappleEntrySpeedThreshold)
-        {
-            angleSpeedRad = 0;
-            inStillHang = true;
-        }
-        else
-        {
-            inStillHang = false;
-        }
-
-        return angleSpeedRad;
     }
 
     private float VelocityToAngleSpeed(Vector2 playerVelocity, float radius)
@@ -498,24 +542,6 @@ public class GrapplerMovement : MonoBehaviour
         return angleRadians;
     }
 
-    /// <summary>
-    /// Calculates the angle speed for one frame of grapple movement. This is done by adding gravity as an anglespeed to the grappleSpeed.
-    /// </summary>
-    /// <param name="speedEquationFactor"></param>
-    /// <param name="currentPlayerAngleRad"></param>
-    /// <param name="radius"></param>
-    /// <returns> A float, the angleSpeed.</returns>
-    private float CalculateAngleSpeed(float currentPlayerAngleRad)
-    {
-        bool isOnTheRight = currentPlayerAngleRad * Mathf.Rad2Deg >= 270 || currentPlayerAngleRad * Mathf.Rad2Deg <= 90;
-        float gravityAngleSpeed = VelocityToAngleSpeed(new Vector2(0, -pmScript.gravity), grapplePointDistance);
-
-        //If the player is on the right, add gravityAngleSpeed. If the player is on the left, subtract gravityAngleSpeed
-        grappleSpeed = isOnTheRight ? grappleSpeed + gravityAngleSpeed * Time.fixedDeltaTime : grappleSpeed - gravityAngleSpeed * Time.fixedDeltaTime;
-
-        return grappleSpeed;
-    }
-
     private float CalculateGrappleThrowTime(float distance, bool grappleHit)
     {
         if (grappleHit)
@@ -526,6 +552,40 @@ public class GrapplerMovement : MonoBehaviour
     }
 
     #endregion
+
+    //#region Rope Visuals
+
+    //private void InitializeRopeVisuals()
+    //{
+    //    ropeObject.SetActive(true);
+
+    //    Transform[] children = ropeObject.GetComponentsInChildren<Transform>();
+    //    Vector2 ropeDirection = (anchorPoint - rb.position).normalized;
+
+    //    for (int i = 1; i < children.Length; i++)
+    //    {
+    //        children[i].position = anchorPoint - ropeDirection * (i - 1) * (tautDistance / 8);
+
+    //        float angle = FindCurrentPlayerAngleRad(anchorPoint, tautDistance) * Mathf.Rad2Deg + 180;
+    //        children[i].rotation = new Quaternion(0, 0, angle, 0);
+    //        print(angle);
+    //    }
+    //}
+    
+    //private void RopeVisualsEveryFrame()
+    //{
+    //    Transform[] children = ropeObject.GetComponentsInChildren<Transform>();
+    //    for (int i = 1; i < children.Length; i++)
+    //    {
+    //        if (i == children.Length - 1) // rope end
+    //            children[i].position = transform.position;
+
+    //        float angle = FindCurrentPlayerAngleRad(anchorPoint, tautDistance) * Mathf.Rad2Deg + 180;
+    //        children[i].rotation = new Quaternion(0, 0, angle, 0);
+    //    }
+    //}
+
+    //#endregion
 
     #region Grapple Pull
     public void StartGrapplePulling()
@@ -543,8 +603,8 @@ public class GrapplerMovement : MonoBehaviour
             groundedGrapple = false;
         }
 
-        Vector2 directionToGrapplePoint = (grapplePoint - rb.position).normalized;
-        return rb.position + directionToGrapplePoint * pullSpeed * Time.fixedDeltaTime;
+        Vector2 directionToGrapplePoint = (anchorPoint - rb.position).normalized;
+        return rb.position + directionToGrapplePoint * grapplePullSpeed * Time.fixedDeltaTime;
     }
 
     public Vector2 CancelGrapplePull()
@@ -553,8 +613,8 @@ public class GrapplerMovement : MonoBehaviour
 
         if (!pmScript.CheckForGrounded() && !pmScript.CheckForHeadhit())
         {
-            Vector2 directionToGrapplePoint = (grapplePoint - rb.position).normalized;
-            exitVelocity = directionToGrapplePoint * pullSpeed;
+            Vector2 directionToGrapplePoint = (anchorPoint - rb.position).normalized;
+            exitVelocity = directionToGrapplePoint * grapplePullSpeed;
         }
 
         pmScript.PlayerState = PlayerStates.InAir;
@@ -567,7 +627,7 @@ public class GrapplerMovement : MonoBehaviour
 
     public bool CheckForValidWallHold(RaycastHit2D hit)
     {
-        if (Mathf.Sign(hit.point.x - transform.position.x) == Mathf.Sign(grapplePoint.x - transform.position.x))
+        if (Mathf.Sign(hit.point.x - transform.position.x) == Mathf.Sign(anchorPoint.x - transform.position.x))
         {
             return true;
         }
@@ -576,13 +636,14 @@ public class GrapplerMovement : MonoBehaviour
 
     private void EnterWallHold(bool isLeftWall)
     {
-        if (pmScript.CheckForHeadhit())
+        float distanceCheck = (anchorPoint - rb.position).magnitude;
+        print(distanceCheck);
+
+        if (pmScript.CheckForHeadhit() || distanceCheck > wallHoldMinDistance)
         {
-            CancelGrapplePull();
             return;
         }
 
-        CancelGrapplePull();
         pmScript.playerDirection = isLeftWall ? PlayerDirection.Left : PlayerDirection.Right;
         wallHoldPos = rb.position;
         grappleState = GrappleStates.WallHold;
@@ -597,29 +658,7 @@ public class GrapplerMovement : MonoBehaviour
         if (pmScript.movementClass != MovementClass.Grappler) return;
 
         bool keyPressed = context.ReadValue<float>() == 1;
-        if (keyPressed && (pmScript.PlayerState == PlayerStates.InAir || pmScript.PlayerState == PlayerStates.OnWall) && canGrapple)
-        {
-            SetGrappleState(GrappleStates.GrapplePrep);
-        }
-        else if (!keyPressed && grappleState == GrappleStates.GrapplePrep)
-        {
-            SetGrappleState(GrappleStates.GrappleThrow);
-            StartCoroutine(GrappleThrowCoroutine());
-        }
-        else if (keyPressed && grappleState == GrappleStates.GrappleSwing)
-        {
-            StartGrapplePulling();
-        }
-        else if (!keyPressed && grappleState == GrappleStates.GrapplePull)
-        {
-            pmScript.velocity = Vector2.zero;
-            pmScript.AddForce(CancelGrapplePull() / 1.2f, true);
-            pmScript.FindPlayerState(false);
-        }
-        else if (!keyPressed && grappleState == GrappleStates.WallHold)
-        {
-            pmScript.EnterWall();
-        }
+        AbilityInput(keyPressed, false);
     }
 
     public void OnAltAbilitylInput(InputAction.CallbackContext context)
@@ -627,26 +666,33 @@ public class GrapplerMovement : MonoBehaviour
         if (pmScript.movementClass != MovementClass.Grappler) return;
 
         bool keyPressed = context.ReadValue<float>() == 1;
+        AbilityInput(keyPressed, true);
+    }
+
+    private void AbilityInput(bool keyPressed, bool grapplePull)
+    {
         grapplePullKeyDown = keyPressed;
-
-        if (keyPressed && (pmScript.PlayerState == PlayerStates.InAir || pmScript.PlayerState == PlayerStates.OnWall || pmScript.PlayerState == PlayerStates.Grounded) && canGrapple)
-        {
-            if (pmScript.PlayerState == PlayerStates.Grounded)
+        if (keyPressed && (pmScript.PlayerState == PlayerStates.InAir || pmScript.PlayerState == PlayerStates.OnWall) && canGrapple)
+        {   
+            if (grapplePull)
             {
-                groundedGrapple = true;
+                if (pmScript.PlayerState == PlayerStates.Grounded)
+                    groundedGrapple = true;
+                SetGrappleState(GrappleStates.GrappleThrow);
+                StartCoroutine(GrappleThrowCoroutine());
+                grapplePullOnStartGrappling = true;
             }
-
+            else
+                SetGrappleState(GrappleStates.GrapplePrep);
+        }
+        else if (!keyPressed && grappleState == GrappleStates.GrapplePrep && !grapplePull)
+        {
             SetGrappleState(GrappleStates.GrappleThrow);
             StartCoroutine(GrappleThrowCoroutine());
-            grapplePullOnStartGrappling = true;
         }
         else if (keyPressed && grappleState == GrappleStates.GrappleSwing)
         {
             StartGrapplePulling();
-        }
-        else if (keyPressed && grappleState == GrappleStates.GrappleThrow)
-        {
-            grapplePullOnStartGrappling = true;
         }
         else if (!keyPressed && grappleState == GrappleStates.GrapplePull)
         {
@@ -667,7 +713,15 @@ public class GrapplerMovement : MonoBehaviour
         bool keyPressed = context.ReadValue<float>() == 1;
         if (keyPressed && grappleState == GrappleStates.GrappleSwing)
         {
-            pmScript.AddForce(JumpOutOfGrapple(), true);
+            RaycastHit2D leftWallHit = pmScript.CheckForWallTouch(true);
+            RaycastHit2D rightWallHit = pmScript.CheckForWallTouch(false);
+            if (leftWallHit || rightWallHit)
+            {
+                Vector2 boostForce = new Vector2(0, wallCancelBoost);
+                pmScript.AddForce(boostForce, true);
+            }
+
+            JumpOutOfGrapple();
         }
     }
 

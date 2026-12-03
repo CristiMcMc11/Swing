@@ -11,8 +11,6 @@ public class TestingUI : MonoBehaviour
 {
     public enum Variable
     {
-        JumpTime,
-        JumpHeight,
         TermVelocity,
         AccelTime,
         AirRes,
@@ -51,9 +49,9 @@ public class TestingUI : MonoBehaviour
 
     private void SetDefaultsList()
     {
-        defaults = new List<object> { pm.maxJumpTime, pm.maxJumpHeight, pm.terminalVelocity, pm.accelerationTime, pm.airResistance, pm.groundFriction,
-            pm.instantAccelerate, pm.minSlideSpeed, pm.maxSlideSpeed, pm.slideSpeedTweenTime, pm.wallJumpVelocity.x, pm.wallJumpVelocity.y, gm.mouseMode, pm.gameSpeed,
-            pm.walkSpeed, gm.grappleVelocityMultiplier, gm.pullSpeed};
+        defaults = new List<object> { pm.terminalVelocity, pm.accelerationTime, pm.airResistance, pm.groundFriction,
+            pm.instantAccelerate, pm.slowSlideThreshold, pm.slowSlideThreshold, pm.slideSpeedTweenTime, pm.wallJumpVelocity.x, pm.wallJumpVelocity.y, gm.mouseMode, pm.gameSpeed,
+            pm.walkSpeed, gm.grappleVelocityMultiplier, gm.grapplePullSpeed};
     }
 
     private void SetInputsList()
@@ -113,20 +111,6 @@ public class TestingUI : MonoBehaviour
     {
         switch (varToChange)
         {
-            case Variable.JumpTime:
-                if (int.TryParse(val, out _))
-                {
-                    pm.maxJumpTime = float.Parse(val);
-                }
-                break;
-
-            case Variable.JumpHeight:
-                if (int.TryParse(val, out _))
-                {
-                    pm.maxJumpHeight = float.Parse(val);
-                }   
-                break;
-
             case Variable.TermVelocity:
                 if (int.TryParse(val, out _))
                 {
@@ -151,14 +135,14 @@ public class TestingUI : MonoBehaviour
             case Variable.MinSlideSpeed:
                 if (int.TryParse(val, out _))
                 {
-                    pm.minSlideSpeed = float.Parse(val);
+                    pm.slowSlideThreshold = float.Parse(val);
                 }
                 break;
 
             case Variable.MaxSlideSpeed:
                 if (int.TryParse(val, out _))
                 {
-                    pm.maxSlideSpeed = float.Parse(val);
+                    pm.slowSlideThreshold = float.Parse(val);
                 }
                 break;
 
@@ -207,7 +191,7 @@ public class TestingUI : MonoBehaviour
             case Variable.GrapplePullSpeed:
                 if (int.TryParse(val, out _))
                 {
-                    gm.pullSpeed = float.Parse(val);
+                    gm.grapplePullSpeed = float.Parse(val);
                 }
                 break;
         }
@@ -216,15 +200,7 @@ public class TestingUI : MonoBehaviour
     public void SetDefault()
     {
         switch (varToChange)
-        {
-            case Variable.JumpTime:
-                pm.maxJumpTime = (float)defaults[0];
-                break;
-
-            case Variable.JumpHeight:
-                pm.maxJumpHeight = (float)defaults[1];
-                break;
-
+        { 
             case Variable.TermVelocity:
                 pm.terminalVelocity = (float)defaults[2];
                 break;
@@ -246,11 +222,11 @@ public class TestingUI : MonoBehaviour
                 break;
 
             case Variable.MinSlideSpeed:
-                pm.minSlideSpeed = (float)defaults[7];
+                pm.slowSlideThreshold = (float)defaults[7];
                 break;
 
             case Variable.MaxSlideSpeed:
-                pm.maxSlideSpeed = (float)defaults[8];
+                pm.slowSlideThreshold = (float)defaults[8];
                 break;
 
             case Variable.SlideTweenTime:
@@ -282,7 +258,7 @@ public class TestingUI : MonoBehaviour
                 break;
 
             case Variable.GrapplePullSpeed:
-                gm.pullSpeed = (float)defaults[16];
+                gm.grapplePullSpeed = (float)defaults[16];
                 break;
 
         }
