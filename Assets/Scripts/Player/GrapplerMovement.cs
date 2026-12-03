@@ -42,8 +42,10 @@ public class GrapplerMovement : MonoBehaviour
     [SerializeField] float currentRopeLength = 0;
     [SerializeField] float nonTautAccelerationRate = 0.2f;
     public float heightToAnchor => rb.position.y - anchorPoint.y;
-    
 
+    [Header("Visuals")]
+    public GameObject ropeObject;
+    [SerializeField] private int ropeSegments;
 
     [Header("Other grappler stuff? idk")]
     [SerializeField] private Vector2 wallHoldPos = Vector2.zero;
@@ -284,7 +286,7 @@ public class GrapplerMovement : MonoBehaviour
         float tempDistance = Vector2.Distance(rb.position, anchorPoint);
         float time = CalculateGrappleThrowTime(tempDistance, grappleHit);
 
-        //animation for throwing grapple
+        //animation for throwing grapple tbd
 
         grappleHead.SetActive(true);
         grappleHead.transform.position = transform.position;
@@ -561,6 +563,40 @@ public class GrapplerMovement : MonoBehaviour
     }
 
     #endregion
+
+    //#region Rope Visuals
+
+    //private void InitializeRopeVisuals()
+    //{
+    //    ropeObject.SetActive(true);
+
+    //    Transform[] children = ropeObject.GetComponentsInChildren<Transform>();
+    //    Vector2 ropeDirection = (anchorPoint - rb.position).normalized;
+
+    //    for (int i = 1; i < children.Length; i++)
+    //    {
+    //        children[i].position = anchorPoint - ropeDirection * (i - 1) * (tautDistance / 8);
+
+    //        float angle = FindCurrentPlayerAngleRad(anchorPoint, tautDistance) * Mathf.Rad2Deg + 180;
+    //        children[i].rotation = new Quaternion(0, 0, angle, 0);
+    //        print(angle);
+    //    }
+    //}
+    
+    //private void RopeVisualsEveryFrame()
+    //{
+    //    Transform[] children = ropeObject.GetComponentsInChildren<Transform>();
+    //    for (int i = 1; i < children.Length; i++)
+    //    {
+    //        if (i == children.Length - 1) // rope end
+    //            children[i].position = transform.position;
+
+    //        float angle = FindCurrentPlayerAngleRad(anchorPoint, tautDistance) * Mathf.Rad2Deg + 180;
+    //        children[i].rotation = new Quaternion(0, 0, angle, 0);
+    //    }
+    //}
+
+    //#endregion
 
     #region Grapple Pull
     public void StartGrapplePulling()
