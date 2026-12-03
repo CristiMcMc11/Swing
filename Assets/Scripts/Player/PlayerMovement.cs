@@ -247,6 +247,8 @@ public class PlayerMovement : MonoBehaviour
 
     private void SetVelocity()
     {
+        if (PlayerState == PlayerStates.ClassMovement) { return; }
+
         switch (PlayerState)
         {
             case PlayerStates.Grounded:
@@ -717,6 +719,7 @@ public class PlayerMovement : MonoBehaviour
 
     public void ApplyGravity()
     {
+        print("applying gravity");
         velocity.y += gravity * Time.fixedDeltaTime;
         velocity.y = Mathf.Max(velocity.y, terminalVelocity);
     }

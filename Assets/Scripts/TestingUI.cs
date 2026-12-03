@@ -51,7 +51,7 @@ public class TestingUI : MonoBehaviour
     {
         defaults = new List<object> { pm.terminalVelocity, pm.accelerationTime, pm.airResistance, pm.groundFriction,
             pm.instantAccelerate, pm.slowSlideThreshold, pm.slowSlideThreshold, pm.slideSpeedTweenTime, pm.wallJumpVelocity.x, pm.wallJumpVelocity.y, gm.mouseMode, pm.gameSpeed,
-            pm.walkSpeed, gm.grappleVelocityMultiplier, gm.pullSpeed};
+            pm.walkSpeed, gm.grappleVelocityMultiplier, gm.grapplePullSpeed};
     }
 
     private void SetInputsList()
@@ -191,7 +191,7 @@ public class TestingUI : MonoBehaviour
             case Variable.GrapplePullSpeed:
                 if (int.TryParse(val, out _))
                 {
-                    gm.pullSpeed = float.Parse(val);
+                    gm.grapplePullSpeed = float.Parse(val);
                 }
                 break;
         }
@@ -258,7 +258,7 @@ public class TestingUI : MonoBehaviour
                 break;
 
             case Variable.GrapplePullSpeed:
-                gm.pullSpeed = (float)defaults[16];
+                gm.grapplePullSpeed = (float)defaults[16];
                 break;
 
         }
