@@ -79,6 +79,7 @@ public class GrapplerMovement : MonoBehaviour
     [SerializeField] private float grappleEntrySpeedThreshold = 0.05f;
     public float grappleVelocityMultiplier = 1.1f;
     [SerializeField] private bool allowDirInputOnGrappleSwing = true;
+    [SerializeField] private float wallCancelBoost = 5;
 
 
     private void OnDrawGizmos()
@@ -712,6 +713,14 @@ public class GrapplerMovement : MonoBehaviour
         bool keyPressed = context.ReadValue<float>() == 1;
         if (keyPressed && grappleState == GrappleStates.GrappleSwing)
         {
+            RaycastHit2D leftWallHit = pmScript.CheckForWallTouch(true);
+            RaycastHit2D rightWallHit = pmScript.CheckForWallTouch(false);
+            if (leftWallHit || rightWallHit)
+            {
+                Vector2 boostForce = new Vector2(0, wallCancelBoost);
+                pmScript.AddForce(boostForce, true);
+            }
+
             JumpOutOfGrapple();
         }
     }

@@ -239,7 +239,7 @@ public class PlayerMovement : MonoBehaviour
         inputBan = InputBan.None;
     }
 
-    public void AddForce(Vector2 force, bool resetVelocityBefore)
+    public void AddForce(Vector2 force, bool resetVelocityBefore = false)
     {
         velocity = resetVelocityBefore ? Vector2.zero : velocity;
         velocity += force;
